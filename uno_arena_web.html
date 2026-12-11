@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UNO Arena</title>
+<style>
+  :root {
+    --ink: #1c2430;
+    --muted: #4a5563;
+    --paper: #f3f6f4;
+    --panel: #ffffff;
+    --line: #cfd8d2;
+    --felt: #0e5e4e;
+    --felt-dark: #0a4539;
+    --focus: #0072b2;
+    --danger: #a32000;
+    /* Okabe-Ito colours for the cards */
+    --red: #d55e00;
+    --yellow: #f0e442;
+    --green: #009e73;
+    --blue: #0072b2;
+    --wild: #1c2430;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--paper); line-height: 1.45; }
+  button, input, select { font: inherit; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .hidden { display: none !important; }
+
+  header.bar { background: var(--felt); color: #fff; padding: 10px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header.bar h1 { margin: 0; font-size: 1.35rem; letter-spacing: .5px; flex: 1; }
+  header.bar .who { font-size: .95rem; }
+  header.bar button { background: transparent; color: #fff; border: 2px solid #fff; border-radius: 8px; min-height: 44px; padding: 6px 14px; cursor: pointer; }
+
+  main { max-width: 1150px; margin: 0 auto; padding: 16px; }
+  h2 { font-size: 1.15rem; margin: 0 0 10px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  label { display: block; font-weight: bold; margin: 8px 0 4px; }
+  input[type=text], input[type=password], input[type=number], input[type=date], select {
+    width: 100%; min-height: 44px; padding: 8px 10px; border: 2px solid #8a958f; border-radius: 8px; background: #fff; color: var(--ink);
+  }
+  .btn { min-height: 44px; min-width: 44px; padding: 8px 16px; border-radius: 8px; border: 2px solid var(--felt); background: var(--felt); color: #fff; cursor: pointer; font-weight: bold; }
+  .btn.secondary { background: #fff; color: var(--felt-dark); }
+  .btn.danger { background: var(--danger); border-color: var(--danger); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+  .row > * { flex: 1; min-width: 140px; }
+  .row > .btn { flex: 0 0 auto; }
+  ul.list { list-style: none; padding: 0; margin: 0; }
+  ul.list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  ul.list li:last-child { border-bottom: 0; }
+  .small { font-size: .9rem; color: var(--muted); }
+  .empty { color: var(--muted); font-style: italic; }
+
+  /* sign-in */
+  .auth { max-width: 420px; margin: 40px auto; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 8px; }
+  .tabs button[aria-selected=true] { background: var(--felt); color: #fff; }
+
+  /* lobby grid */
+  .lobby { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }
+  @media (max-width: 800px) { .lobby { grid-template-columns: 1fr; } }
+
+  /* cards */
+  .card { width: 70px; height: 100px; border-radius: 10px; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--ink);
+          display: inline-flex; flex-direction: column; justify-content: space-between; padding: 5px 6px; flex: 0 0 auto;
+          font-weight: bold; cursor: pointer; position: relative; text-align: left; }
+  .card .corner { font-size: .85rem; }
+  .card .face { font-size: 1.35rem; text-align: center; }
+  .card.c0 { background: var(--red); color: #000; }
+  .card.c1 { background: var(--yellow); color: #000; }
+  .card.c2 { background: var(--green); color: #000; }
+  .card.c3 { background: var(--blue); color: #fff; }
+  .card.c4 { background: var(--wild); color: #fff; }
+  .card.big { width: 96px; height: 136px; cursor: default; }
+  .card.big .face { font-size: 1.8rem; }
+  .card .badge { position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); background: #fff; color: var(--ink);
+                 border: 2px solid var(--ink); border-radius: 10px; font-size: .7rem; padding: 0 5px; white-space: nowrap; }
+  .card.playable { transform: translateY(-6px); }
+  @media (prefers-reduced-motion: no-preference) { .card { transition: transform .12s; } }
+
+  /* game */
+  .players { display: flex; gap: 8px; flex-wrap: wrap; }
+  .player { border: 2px solid var(--line); border-radius: 10px; padding: 8px 12px; background: #fff; min-width: 120px; }
+  .player.turn { border-color: var(--felt); background: #e3f1ec; }
+  .table { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; background: var(--felt); color: #fff; border-radius: 12px; padding: 16px; margin: 12px 0; }
+  .table .info p { margin: 2px 0; }
+  .hand { display: flex; gap: 10px; overflow-x: auto; padding: 14px 4px 22px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
+  .feed { max-height: 220px; overflow-y: auto; font-size: .95rem; margin: 0; padding-left: 18px; }
+  table.matrix { border-collapse: collapse; font-size: .85rem; }
+  table.matrix th, table.matrix td { border: 1px solid var(--line); padding: 3px 6px; text-align: center; }
+  .scroll { overflow-x: auto; }
+  kbd { border: 1px solid #8a958f; border-radius: 4px; padding: 0 4px; font-size: .8rem; background: #fff; color: var(--ink); }
+
+  /* dialogs + toasts */
+  dialog { border: 2px solid var(--ink); border-radius: 12px; max-width: 420px; width: 92%; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  #toasts { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 6px; width: min(92vw, 440px); }
+  .toast { background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 8px; }
+  .toast.err { background: var(--danger); }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <h1>UNO Arena</h1>
+  <span class="who" id="who"></span>
+  <button id="navLobby" class="hidden" type="button">Lobby</button>
+  <button id="navAdmin" class="hidden" type="button">Control panel</button>
+  <button id="navOut" class="hidden" type="button">Sign out</button>
+</header>
+
+<div id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<main>
+  <!-- Screen 1: Sign In / Sign Up -->
+  <section id="screenAuth" class="auth panel">
+    <div class="tabs" role="tablist">
+      <button class="btn secondary" id="tabLogin" role="tab" aria-selected="true" type="button">Sign in</button>
+      <button class="btn secondary" id="tabSignup" role="tab" aria-selected="false" type="button">Create account</button>
+    </div>
+    <form id="authForm">
+      <label for="authUser">Username</label>
+      <input type="text" id="authUser" autocomplete="username" required maxlength="20">
+      <label for="authPass">Password</label>
+      <input type="password" id="authPass" autocomplete="current-password" required minlength="6" maxlength="64">
+      <p class="small" id="authHint">Usernames: 3-20 letters, digits or _. Passwords: 6-64 characters.</p>
+      <button class="btn" id="authSubmit" type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <!-- Screen 2: Lobby -->
+  <section id="screenLobby" class="hidden">
+    <div class="lobby">
+      <div>
+        <section class="panel" aria-labelledby="hRooms">
+          <h2 id="hRooms">Rooms</h2>
+          <form id="createForm" class="row">
+            <div><label for="roomName">New room name</label><input type="text" id="roomName" maxlength="20" required></div>
+            <button class="btn" type="submit">Create room</button>
+          </form>
+          <div class="row">
+            <div><label for="roomSearch">Search rooms</label><input type="text" id="roomSearch"></div>
+            <div><label for="roomSort">Sort by</label>
+              <select id="roomSort"><option value="">Newest</option><option value="name">Name</option><option value="players">Players</option></select>
+            </div>
+          </div>
+          <ul class="list" id="roomList"></ul>
+        </section>
+
+        <section class="panel" aria-labelledby="hReplays">
+          <h2 id="hReplays">Replay timeline</h2>
+          <form id="replayForm" class="row">
+            <div><label for="repFrom">From</label><input type="date" id="repFrom"></div>
+            <div><label for="repTo">To</label><input type="date" id="repTo"></div>
+            <button class="btn" type="submit">Show games</button>
+            <button class="btn secondary" type="button" id="repLatest">Latest 20</button>
+          </form>
+          <p class="small" id="repTotals"></p>
+          <ul class="list" id="replayList"></ul>
+        </section>
+      </div>
+
+      <div>
+        <section class="panel" aria-labelledby="hBoard">
+          <h2 id="hBoard">Leaderboard</h2>
+          <p id="myRank" class="small"></p>
+          <ol id="boardList"></ol>
+        </section>
+
+        <section class="panel" aria-labelledby="hFriends">
+          <h2 id="hFriends">Friends</h2>
+          <form id="playerForm" class="row">
+            <div><label for="playerSearch">Find a player</label><input type="text" id="playerSearch" placeholder="Start of a name"></div>
+            <button class="btn" type="submit">Search</button>
+          </form>
+          <ul class="list" id="playerList"></ul>
+          <h3>My friends</h3>
+          <ul class="list" id="friendList"></ul>
+          <h3>People you may know</h3>
+          <ul class="list" id="suggestList"></ul>
+          <h3>My friend circle</h3>
+          <p id="circleText" class="small"></p>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 3: Game -->
+  <section id="screenGame" class="hidden">
+    <div class="panel">
+      <h2 id="gameTitle">Room</h2>
+      <p id="gameStatus" class="small"></p>
+      <div class="players" id="playerStrip"></div>
+
+      <div class="table">
+        <div id="topCard"></div>
+        <div class="info">
+          <p id="colorText"></p>
+          <p id="pileText"></p>
+          <p id="dirText"></p>
+          <p id="timerText"></p>
+        </div>
+      </div>
+
+      <h3 id="handTitle">My hand</h3>
+      <div class="hand" id="hand" role="group" aria-labelledby="handTitle"></div>
+
+      <div class="actions">
+        <button class="btn" id="btnStart" type="button">Start game</button>
+        <button class="btn" id="btnDraw" type="button">Draw <kbd>D</kbd></button>
+        <button class="btn" id="btnUno" type="button">Call UNO! <kbd>U</kbd></button>
+        <button class="btn secondary" id="btnSort" type="button">Sort hand <kbd>S</kbd></button>
+        <button class="btn danger" id="btnLeave" type="button">Leave room</button>
+      </div>
+      <div class="actions" id="emotes" aria-label="Emotes"></div>
+      <p class="small">Keys: <kbd>Left</kbd>/<kbd>Right</kbd> move through your hand, <kbd>Enter</kbd> plays, <kbd>Esc</kbd> closes dialogs.</p>
+    </div>
+
+    <div class="panel">
+      <h2>What happened</h2>
+      <ol class="feed" id="feed" aria-live="polite"></ol>
+    </div>
+
+    <details class="panel">
+      <summary>Cards seen this game (5 x 13 matrix)</summary>
+      <div class="scroll"><table class="matrix" id="matrix"></table></div>
+    </details>
+  </section>
+
+  <!-- Screen 4: Control Panel -->
+  <section id="screenAdmin" class="hidden">
+    <section class="panel" aria-labelledby="hSettings">
+      <h2 id="hSettings">Settings</h2>
+      <p class="small" id="adminStats"></p>
+      <form id="configForm">
+        <div id="configFields"></div>
+        <p><button class="btn" type="submit">Save settings</button></p>
+      </form>
+    </section>
+    <section class="panel" aria-labelledby="hMod">
+      <h2 id="hMod">Moderation</h2>
+      <div class="row">
+        <div><label for="banName">Username or reserved name</label><input type="text" id="banName" maxlength="20"></div>
+        <button class="btn danger" id="btnBan" type="button">Ban</button>
+        <button class="btn secondary" id="btnUnban" type="button">Unban</button>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="hTest">
+      <h2 id="hTest">Test mode</h2>
+      <p>Starts a room where 3 bots play legal moves. Every finished bot game is saved, so the structures and files grow under load.</p>
+      <div class="actions">
+        <button class="btn" id="btnTestOn" type="button">Start a bot room</button>
+        <button class="btn secondary" id="btnTestOff" type="button">Stop test mode</button>
+      </div>
+    </section>
+  </section>
+</main>
+
+<!-- colour chooser for wild cards -->
+<dialog id="colorDialog" aria-labelledby="colorTitle">
+  <h2 id="colorTitle">Choose a colour</h2>
+  <div class="actions" id="colorButtons"></div>
+  <button class="btn secondary" type="button" id="colorCancel">Cancel</button>
+</dialog>
+
+<!-- replay viewer -->
+<dialog id="replayDialog" aria-labelledby="replayTitle">
+  <h2 id="replayTitle">Replay</h2>
+  <p id="replayInfo" class="small"></p>
+  <div id="replayCard"></div>
+  <p id="replayStep" aria-live="polite"></p>
+  <div class="actions">
+    <button class="btn secondary" type="button" id="repPrev">Previous</button>
+    <button class="btn" type="button" id="repNext">Next</button>
+    <button class="btn secondary" type="button" id="repClose">Close</button>
+  </div>
+</dialog>
+
+<script>
+// change this to http://<public IP of VM-B>:8080 when deploying
+const API_BASE = "http://localhost:8080";
+
+const COLOR_NAMES = ["Red", "Yellow", "Green", "Blue", "Wild"];
+const COLOR_LETTERS = ["R", "Y", "G", "B", "W"];
+const COLOR_SHAPES = ["\u25CF", "\u25B2", "\u25A0", "\u25C6", "\u2605"];   // circle, triangle, square, diamond, star
+const EMOTES = ["\uD83D\uDC4D", "\uD83D\uDE02", "\uD83D\uDE2E", "\uD83D\uDE21", "GG", "Nice move"];
+const EMOTE_LABELS = ["Thumbs up", "Laughing", "Surprised", "Angry", "Good game", "Nice move"];
+
+let token = localStorage.getItem("uno_token");
+let me = JSON.parse(localStorage.getItem("uno_me") || "null");
+let signupMode = false;
+let currentRoom = -1;
+let lastSeq = 0;
+let pollTimer = null;
+let lobbyTimer = null;
+let pollMs = 1500;
+let gameState = null;
+let pendingWild = -1;
+
+const $ = (id) => document.getElementById(id);
+
+// helpers
+function el(tag, attrs, text) {
+  const e = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    if (k === "onclick") e.addEventListener("click", attrs[k]);
+    else e.setAttribute(k, attrs[k]);
+  }
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function toast(message, isError) {
+  const t = el("div", { class: "toast" + (isError ? " err" : ""), role: isError ? "alert" : "status" }, message);
+  $("toasts").appendChild(t);
+  setTimeout(() => t.remove(), 4000);
+}
+
+async function api(method, path, body) {
+  const opts = { method: method, headers: {} };
+  if (token) opts.headers["Authorization"] = "Bearer " + token;
+  if (body !== undefined) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  let res;
+  try {
+    res = await fetch(API_BASE + path, opts);
+  } catch (e) {
+    throw new Error("Cannot reach the server. Check your internet connection.");
+  }
+  let data = {};
+  try { data = await res.json(); } catch (e) { data = {}; }
+  if (!res.ok) {
+    if (res.status === 401 && path !== "/api/login") signOutLocal();
+    throw new Error(data.error || ("Request failed (" + res.status + ")"));
+  }
+  return data;
+}
+
+// run an action and show any error as a toast
+async function run(fn) {
+  try { await fn(); } catch (e) { toast(e.message, true); }
+}
+
+// cards
+function cardColor(id) { return id >= 100 ? 4 : Math.floor(id / 25); }
+function cardFace(id) {
+  if (id >= 104) return 14;
+  if (id >= 100) return 13;
+  const k = id % 25;
+  if (k === 0) return 0;
+  if (k <= 18) return Math.floor((k + 1) / 2);
+  if (k <= 20) return 10;
+  if (k <= 22) return 11;
+  return 12;
+}
+function faceText(f) { return f <= 9 ? String(f) : ["Skip", "Reverse", "+2", "Wild", "Wild +4"][f - 10]; }
+function cardName(id) {
+  if (id < 0 || id > 107) return "a card";
+  const c = cardColor(id), f = cardFace(id);
+  return c === 4 ? faceText(f) : COLOR_NAMES[c] + " " + faceText(f);
+}
+
+function cardElement(id, big, playable) {
+  const c = cardColor(id), f = cardFace(id);
+  const b = el(big ? "div" : "button", { class: "card c" + c + (big ? " big" : "") + (playable ? " playable" : "") });
+  if (!big) b.setAttribute("type", "button");
+  b.setAttribute("aria-label", cardName(id) + (playable ? ", playable" : ""));
+  b.appendChild(el("span", { class: "corner", "aria-hidden": "true" }, COLOR_SHAPES[c] + " " + COLOR_LETTERS[c]));
+  b.appendChild(el("span", { class: "face", "aria-hidden": "true" }, f === 14 ? "+4" : (f === 13 ? "W" : (f === 11 ? "Rev" : faceText(f)))));
+  b.appendChild(el("span", { class: "corner", "aria-hidden": "true" }, " "));
+  if (playable) b.appendChild(el("span", { class: "badge", "aria-hidden": "true" }, "Playable"));
+  return b;
+}
+
+function eventText(e, myId) {
+  const who = e.player === myId ? "You" : e.name;
+  switch (e.action) {
+    case 1: return "Game started. First card: " + cardName(e.card) + ".";
+    case 2: return who + " played " + cardName(e.card) + (cardColor(e.card) === 4 ? " and chose " + COLOR_NAMES[e.arg] : "") + ".";
+    case 3: if (e.arg === 1) return who + " forgot to call UNO and drew a penalty card" + (e.card !== 255 ? " (" + cardName(e.card) + ")" : "") + ".";
+            return who + " drew " + (e.card !== 255 ? cardName(e.card) : "a card") + ".";
+    case 4: return who + " called UNO!";
+    case 5: return who + " ran out of time and drew " + (e.card !== 255 ? cardName(e.card) : "a card") + ".";
+    case 6: return who + ": " + EMOTES[e.arg];
+    case 7: return who + " won the game!";
+    default: return "Unknown event";
+  }
+}
+
+// screens
+function show(screen) {
+  ["screenAuth", "screenLobby", "screenGame", "screenAdmin"].forEach(s => $(s).classList.toggle("hidden", s !== screen));
+  const signedIn = !!token;
+  $("navLobby").classList.toggle("hidden", !signedIn || screen === "screenLobby");
+  $("navAdmin").classList.toggle("hidden", !signedIn || !(me && me.admin) || screen === "screenAdmin");
+  $("navOut").classList.toggle("hidden", !signedIn);
+  $("who").textContent = signedIn && me ? "Signed in as " + me.username : "";
+  clearInterval(pollTimer); pollTimer = null;
+  clearInterval(lobbyTimer); lobbyTimer = null;
+}
+
+function signOutLocal() {
+  token = null; me = null; currentRoom = -1;
+  localStorage.removeItem("uno_token");
+  localStorage.removeItem("uno_me");
+  show("screenAuth");
+}
+
+// sign in
+function setAuthMode(signup) {
+  signupMode = signup;
+  $("tabLogin").setAttribute("aria-selected", String(!signup));
+  $("tabSignup").setAttribute("aria-selected", String(signup));
+  $("authSubmit").textContent = signup ? "Create account" : "Sign in";
+  $("authPass").setAttribute("autocomplete", signup ? "new-password" : "current-password");
+}
+$("tabLogin").addEventListener("click", () => setAuthMode(false));
+$("tabSignup").addEventListener("click", () => setAuthMode(true));
+
+$("authForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  run(async () => {
+    const body = { username: $("authUser").value.trim(), password: $("authPass").value };
+    if (signupMode) {
+      const r = await api("POST", "/api/signup", body);
+      toast(r.message + (r.admin ? " You are the admin." : ""));
+    }
+    const r = await api("POST", "/api/login", body);
+    token = r.token;
+    me = { userId: r.userId, username: r.username, admin: r.admin };
+    pollMs = r.pollIntervalMs || 1500;
+    localStorage.setItem("uno_token", token);
+    localStorage.setItem("uno_me", JSON.stringify(me));
+    $("authPass").value = "";
+    await afterSignIn();
+  });
+});
+
+async function afterSignIn() {
+  const info = await api("GET", "/api/me");
+  me = { userId: info.userId, username: info.username, admin: info.admin };
+  pollMs = info.pollIntervalMs || 1500;
+  localStorage.setItem("uno_me", JSON.stringify(me));
+  if (info.roomId >= 0) openGame(info.roomId);
+  else openLobby();
+}
+
+$("navLobby").addEventListener("click", () => openLobby());
+$("navAdmin").addEventListener("click", () => openAdmin());
+$("navOut").addEventListener("click", () => run(async () => {
+  try { await api("POST", "/api/logout", {}); } catch (e) { /* signing out anyway */ }
+  signOutLocal();
+}));
+
+// lobby
+function openLobby() {
+  show("screenLobby");
+  loadRooms(); loadBoard(); loadFriends(); loadReplays("");
+  lobbyTimer = setInterval(loadRooms, 5000);
+}
+
+async function loadRooms() {
+  try {
+    const q = encodeURIComponent($("roomSearch").value.trim());
+    const r = await api("GET", "/api/rooms?sort=" + $("roomSort").value + "&q=" + q);
+    const list = $("roomList");
+    list.innerHTML = "";
+    if (r.rooms.length === 0) list.appendChild(el("li", { class: "empty" }, "No rooms yet. Create one above."));
+    r.rooms.forEach(room => {
+      const li = el("li");
+      li.appendChild(el("span", null, room.name + " (host " + room.host + ")"));
+      li.appendChild(el("span", { class: "small" }, room.players + "/" + room.max + " players" + (room.playing ? ", playing" : ", waiting")));
+      const b = el("button", { class: "btn", type: "button", "aria-label": "Join " + room.name }, "Join");
+      b.disabled = room.playing || room.players >= room.max;
+      b.addEventListener("click", () => run(async () => {
+        await api("POST", "/api/rooms/" + room.id + "/join", {});
+        openGame(room.id);
+      }));
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+  } catch (e) { toast(e.message, true); }
+}
+$("roomSearch").addEventListener("input", loadRooms);
+$("roomSort").addEventListener("change", loadRooms);
+
+$("createForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  run(async () => {
+    const r = await api("POST", "/api/rooms", { name: $("roomName").value.trim() });
+    $("roomName").value = "";
+    openGame(r.roomId);
+  });
+});
+
+async function loadBoard() {
+  try {
+    const r = await api("GET", "/api/leaderboard?top=10&me=1");
+    const list = $("boardList");
+    list.innerHTML = "";
+    if (r.top.length === 0) list.appendChild(el("li", { class: "empty" }, "No players yet."));
+    r.top.forEach(p => list.appendChild(el("li", null, p.name + ": " + p.score + " points, " + p.wins + " wins of " + p.games)));
+    $("myRank").textContent = "Your rank: " + (r.me.rank || "-") + " of " + r.total + " (" + r.me.score + " points)";
+  } catch (e) { toast(e.message, true); }
+}
+
+function playerItem(p, withAdd) {
+  const li = el("li");
+  li.appendChild(el("span", null, p.name + (p.mutual !== undefined ? " (" + p.mutual + " mutual)" : "") + (p.you ? " (you)" : "")));
+  if (withAdd && !p.friend && !p.you) {
+    li.appendChild(el("button", { class: "btn secondary", type: "button", "aria-label": "Add " + p.name + " as a friend",
+      onclick: () => run(async () => {
+        const r = await api("POST", "/api/friends/add", { username: p.name });
+        toast(r.message);
+        loadFriends();
+      }) }, "Add friend"));
+  } else if (p.friend) {
+    li.appendChild(el("span", { class: "small" }, "Friend"));
+  }
+  return li;
+}
+
+$("playerForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  run(async () => {
+    const r = await api("GET", "/api/players?q=" + encodeURIComponent($("playerSearch").value.trim()));
+    const list = $("playerList");
+    list.innerHTML = "";
+    if (r.players.length === 0) list.appendChild(el("li", { class: "empty" }, "No player found with that name."));
+    r.players.forEach(p => list.appendChild(playerItem(p, true)));
+  });
+});
+
+async function loadFriends() {
+  try {
+    const f = await api("GET", "/api/friends");
+    const s = await api("GET", "/api/friends/suggest");
+    const c = await api("GET", "/api/friends/circle");
+    const fl = $("friendList"), sl = $("suggestList");
+    fl.innerHTML = ""; sl.innerHTML = "";
+    if (f.friends.length === 0) fl.appendChild(el("li", { class: "empty" }, "No friends yet. Find a player above."));
+    f.friends.forEach(p => fl.appendChild(playerItem(p, false)));
+    if (s.suggestions.length === 0) sl.appendChild(el("li", { class: "empty" }, "Suggestions appear when your friends have friends."));
+    s.suggestions.forEach(p => sl.appendChild(playerItem(p, true)));
+    $("circleText").textContent = c.circle.length === 0 ? "Your circle is empty."
+      : c.circle.length + " people are connected to you: " + c.circle.map(p => p.name).join(", ");
+  } catch (e) { toast(e.message, true); }
+}
+
+function dayStart(value) { return Math.floor(new Date(value + "T00:00:00").getTime() / 1000); }
+
+async function loadReplays(query) {
+  try {
+    const r = await api("GET", "/api/replays" + query);
+    const list = $("replayList");
+    list.innerHTML = "";
+    if (r.games.length === 0) list.appendChild(el("li", { class: "empty" }, "No finished games in this range."));
+    r.games.forEach(g => {
+      const li = el("li");
+      const when = new Date(g.endTime * 1000).toLocaleString();
+      li.appendChild(el("span", null, g.room + ": " + g.winner + " won (" + when + ")"));
+      li.appendChild(el("span", { class: "small" }, g.rawBytes + " B raw, " + g.compBytes + " B compressed"));
+      li.appendChild(el("button", { class: "btn secondary", type: "button", "aria-label": "Watch replay of game " + g.gameId,
+        onclick: () => openReplay(g.gameId) }, "Watch"));
+      list.appendChild(li);
+    });
+    const saved = r.rawTotal > 0 ? Math.round(100 - (100 * r.compTotal) / r.rawTotal) : 0;
+    $("repTotals").textContent = "Huffman: " + r.rawTotal + " B raw, " + r.compTotal + " B stored (" + saved + "% smaller).";
+  } catch (e) { toast(e.message, true); }
+}
+
+$("replayForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const from = $("repFrom").value, to = $("repTo").value;
+  if (!from || !to) { toast("Choose both dates", true); return; }
+  loadReplays("?from=" + dayStart(from) + "&to=" + (dayStart(to) + 86399));
+});
+$("repLatest").addEventListener("click", () => loadReplays(""));
+
+// replay viewer
+let replay = null, replayIndex = 0;
+async function openReplay(gameId) {
+  await run(async () => {
+    replay = await api("GET", "/api/replays/" + gameId);
+    replayIndex = 0;
+    $("replayTitle").textContent = "Replay: " + replay.game.room;
+    $("replayInfo").textContent = replay.game.winner + " won. " + replay.events.length + " moves.";
+    drawReplay();
+    $("replayDialog").showModal();
+  });
+}
+function drawReplay() {
+  const e = replay.events[replayIndex];
+  let top = -1;
+  for (let i = 0; i <= replayIndex; i++) {
+    const x = replay.events[i];
+    if (x.action === 1 || x.action === 2) top = x.card;
+  }
+  $("replayCard").innerHTML = "";
+  if (top >= 0) $("replayCard").appendChild(cardElement(top, true, false));
+  $("replayStep").textContent = "Step " + (replayIndex + 1) + " of " + replay.events.length + ": " + eventText(e, -1);
+  $("repPrev").disabled = replayIndex === 0;
+  $("repNext").disabled = replayIndex === replay.events.length - 1;
+}
+$("repPrev").addEventListener("click", () => { if (replayIndex > 0) { replayIndex--; drawReplay(); } });
+$("repNext").addEventListener("click", () => { if (replayIndex < replay.events.length - 1) { replayIndex++; drawReplay(); } });
+$("repClose").addEventListener("click", () => $("replayDialog").close());
+$("replayDialog").addEventListener("keydown", (ev) => {
+  if (ev.key === "ArrowRight") $("repNext").click();
+  if (ev.key === "ArrowLeft") $("repPrev").click();
+});
+
+// game
+function openGame(roomId) {
+  show("screenGame");
+  currentRoom = roomId;
+  lastSeq = 0;
+  gameState = null;
+  $("feed").innerHTML = "";
+  pollState();
+  pollTimer = setInterval(pollState, pollMs);
+}
+
+async function pollState() {
+  if (currentRoom < 0) return;
+  try {
+    const s = await api("GET", "/api/rooms/" + currentRoom + "/state?since=" + lastSeq);
+    const first = lastSeq === 0;
+    let events = s.events;
+    if (first && events.length > 10) events = events.slice(events.length - 10);
+    events.forEach(e => {
+      $("feed").appendChild(el("li", null, eventText(e, s.me)));
+      if (!first && e.action === 6 && e.player !== s.me) toast(eventText(e, s.me));
+    });
+    $("feed").scrollTop = $("feed").scrollHeight;
+    lastSeq = s.lastSeq;
+    if (s.pollIntervalMs && s.pollIntervalMs !== pollMs) {
+      pollMs = s.pollIntervalMs;
+      clearInterval(pollTimer);
+      pollTimer = setInterval(pollState, pollMs);
+    }
+    renderGame(s);
+  } catch (e) {
+    toast(e.message, true);
+    if (e.message === "Room not found" || e.message === "You are not in this room") { currentRoom = -1; openLobby(); }
+  }
+}
+
+function isPlayable(s, id) {
+  if (!s.playing || s.turn !== s.me || s.topCard < 0) return false;
+  const c = cardColor(id);
+  return c === 4 || c === s.currentColor || cardFace(id) === cardFace(s.topCard);
+}
+
+function renderGame(s) {
+  const focusedIndex = Array.from($("hand").children).indexOf(document.activeElement);
+  gameState = s;
+  const myTurn = s.playing && s.turn === s.me;
+  const isHost = s.hostId === s.me;
+  $("gameTitle").textContent = s.room.name;
+  let status;
+  if (!s.playing) status = (s.lastResult ? s.lastResult + ". " : "") +
+      (isHost ? "You are the host. Start when at least 2 players are here." : "Waiting for the host to start.");
+  else status = myTurn ? "Your turn." : "Waiting for " + (s.players.find(p => p.userId === s.turn) || { name: "?" }).name + ".";
+  $("gameStatus").textContent = status;
+
+  const strip = $("playerStrip");
+  strip.innerHTML = "";
+  s.players.forEach(p => {
+    const d = el("div", { class: "player" + (s.playing && p.userId === s.turn ? " turn" : "") });
+    d.appendChild(el("strong", null, p.name + (p.userId === s.me ? " (you)" : "") + (p.userId === s.hostId ? " (host)" : "")));
+    d.appendChild(el("div", { class: "small" }, p.cards + " cards" + (p.saidUno ? ", UNO!" : "") + (s.playing && p.userId === s.turn ? ", playing now" : "")));
+    strip.appendChild(d);
+  });
+
+  $("topCard").innerHTML = "";
+  if (s.topCard >= 0) $("topCard").appendChild(cardElement(s.topCard, true, false));
+  $("colorText").textContent = s.topCard >= 0 ? "Colour to match: " + COLOR_NAMES[s.currentColor] + " " + COLOR_SHAPES[s.currentColor] : "No card on the table yet.";
+  $("pileText").textContent = "Draw pile: " + s.drawPile + " cards";
+  $("dirText").textContent = s.playing ? "Direction: " + (s.clockwise ? "clockwise" : "counter-clockwise") : "";
+  $("timerText").textContent = s.playing ? "Turn time left: " + s.secondsLeft + " s" : "";
+
+  const hand = $("hand");
+  hand.innerHTML = "";
+  s.hand.forEach(id => {
+    const playable = isPlayable(s, id);
+    const b = cardElement(id, false, playable);
+    b.addEventListener("click", () => playCard(id));
+    hand.appendChild(b);
+  });
+  if (focusedIndex >= 0 && hand.children.length > 0) hand.children[Math.min(focusedIndex, hand.children.length - 1)].focus();
+
+  $("btnStart").classList.toggle("hidden", s.playing || !isHost);
+  $("btnDraw").disabled = !myTurn;
+  $("btnUno").disabled = !s.playing || s.hand.length > 2;
+
+  const m = $("matrix");
+  m.innerHTML = "";
+  const head = el("tr");
+  head.appendChild(el("th", { scope: "col" }, "Colour"));
+  ["0","1","2","3","4","5","6","7","8","9","Skip","Rev","+2"].forEach(h => head.appendChild(el("th", { scope: "col" }, h)));
+  m.appendChild(head);
+  s.matrix.forEach((row, r) => {
+    const tr = el("tr");
+    tr.appendChild(el("th", { scope: "row" }, r === 4 ? "Wild / +4" : COLOR_NAMES[r]));
+    row.forEach((v, c) => tr.appendChild(el("td", null, r === 4 && c > 1 ? "" : String(v))));
+    m.appendChild(tr);
+  });
+}
+
+function playCard(id) {
+  if (!gameState || gameState.turn !== gameState.me) { toast("Not your turn", true); return; }
+  if (cardColor(id) === 4) {
+    pendingWild = id;
+    $("colorDialog").showModal();
+    $("colorButtons").children[0].focus();
+    return;
+  }
+  sendPlay(id, -1);
+}
+
+function sendPlay(id, color) {
+  run(async () => {
+    const r = await api("POST", "/api/rooms/" + currentRoom + "/play", { card: id, color: color });
+    if (r.won) toast("You won!");
+    pollState();
+  });
+}
+
+[0, 1, 2, 3].forEach(c => {
+  const b = el("button", { class: "card c" + c, type: "button", "aria-label": COLOR_NAMES[c] });
+  b.appendChild(el("span", { class: "corner", "aria-hidden": "true" }, COLOR_SHAPES[c] + " " + COLOR_LETTERS[c]));
+  b.appendChild(el("span", { class: "face", "aria-hidden": "true" }, COLOR_NAMES[c]));
+  b.appendChild(el("span", { class: "corner" }, " "));
+  b.addEventListener("click", () => {
+    $("colorDialog").close();
+    if (pendingWild >= 0) sendPlay(pendingWild, c);
+    pendingWild = -1;
+  });
+  $("colorButtons").appendChild(b);
+});
+$("colorCancel").addEventListener("click", () => { pendingWild = -1; $("colorDialog").close(); });
+
+function roomAction(action, okMessage) {
+  run(async () => {
+    await api("POST", "/api/rooms/" + currentRoom + "/" + action, {});
+    if (okMessage) toast(okMessage);
+    pollState();
+  });
+}
+$("btnStart").addEventListener("click", () => roomAction("start"));
+$("btnDraw").addEventListener("click", () => roomAction("draw"));
+$("btnUno").addEventListener("click", () => roomAction("uno", "UNO called"));
+$("btnSort").addEventListener("click", () => roomAction("sort"));
+$("btnLeave").addEventListener("click", () => {
+  const running = gameState && gameState.playing;
+  const alone = gameState && gameState.players.length === 1;
+  const question = running ? "The game is running. Leave and give up this game?"
+                 : (alone ? "You are the last player. Leaving will close the room. Continue?" : "Leave this room?");
+  if (!confirm(question)) return;
+  run(async () => {
+    await api("POST", "/api/rooms/" + currentRoom + "/leave", {});
+    currentRoom = -1;
+    openLobby();
+  });
+});
+
+EMOTES.forEach((e, i) => {
+  const b = el("button", { class: "btn secondary", type: "button", "aria-label": "Send emote: " + EMOTE_LABELS[i] }, e);
+  b.addEventListener("click", () => run(async () => {
+    const r = await api("POST", "/api/rooms/" + currentRoom + "/emote", { emote: i });
+    toast(r.message);
+    pollState();
+  }));
+  $("emotes").appendChild(b);
+});
+
+// keyboard: D draw, U UNO, S sort, Left / Right through the hand
+document.addEventListener("keydown", (ev) => {
+  if ($("screenGame").classList.contains("hidden")) return;
+  if (document.querySelector("dialog[open]")) return;
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const key = ev.key.toLowerCase();
+  if (key === "d" && !$("btnDraw").disabled) { ev.preventDefault(); $("btnDraw").click(); }
+  else if (key === "u" && !$("btnUno").disabled) { ev.preventDefault(); $("btnUno").click(); }
+  else if (key === "s") { ev.preventDefault(); $("btnSort").click(); }
+  else if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
+    const cards = Array.from($("hand").children);
+    if (cards.length === 0) return;
+    let i = cards.indexOf(document.activeElement);
+    if (i < 0) i = 0;
+    else i = ev.key === "ArrowRight" ? Math.min(i + 1, cards.length - 1) : Math.max(i - 1, 0);
+    cards[i].focus();
+    ev.preventDefault();
+  }
+});
+
+// control panel
+const SETTING_HELP = {
+  limitX: "Emotes allowed per window", limitYSeconds: "Window length in seconds", startingHandSize: "Cards dealt to each player",
+  turnTimerSeconds: "Seconds before an idle player auto-draws", maxPlayersPerRoom: "Room size cap",
+  unoPenaltyCards: "Cards drawn when UNO is not called", pollIntervalMs: "How often clients refresh (ms)",
+  sessionTTLMinutes: "Session lifetime in minutes", appLock: "0 open, 1 read-only, 2 paused"
+};
+let loadedConfig = null;
+
+function openAdmin() {
+  show("screenAdmin");
+  loadConfig();
+}
+
+async function loadConfig() {
+  await run(async () => {
+    const r = await api("GET", "/admin/config");
+    loadedConfig = r;
+    $("adminStats").textContent = r.users + " accounts, " + r.rooms + " rooms, " + r.sessions + " sessions. Test mode is " + (r.testMode ? "on." : "off.");
+    const box = $("configFields");
+    box.innerHTML = "";
+    r.settings.forEach(s => {
+      const id = "cfg_" + s.name;
+      box.appendChild(el("label", { for: id }, s.name + " (" + SETTING_HELP[s.name] + ", " + s.min + "-" + s.max + ", default " + s.default + ")"));
+      const input = el("input", { type: "number", id: id, min: s.min, max: s.max, step: "1", required: "required" });
+      input.value = s.value;
+      box.appendChild(input);
+    });
+  });
+}
+
+$("configForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  if (!loadedConfig) return;
+  const body = {};
+  let lockChanged = false;
+  loadedConfig.settings.forEach(s => {
+    const v = parseInt($("cfg_" + s.name).value, 10);
+    body[s.name] = v;
+    if (s.name === "appLock" && v !== s.value) lockChanged = true;
+  });
+  if (lockChanged && !confirm("Change the app lock to " + body.appLock + "? This affects every player right away.")) return;
+  run(async () => {
+    await api("PUT", "/admin/config", body);
+    toast("Settings saved. They apply from the next request.");
+    loadConfig();
+  });
+});
+
+$("btnBan").addEventListener("click", () => {
+  const name = $("banName").value.trim();
+  if (!name) { toast("Type a name first", true); return; }
+  if (!confirm("Ban " + name + "? A player with this name is removed from their room and cannot sign in.")) return;
+  run(async () => { const r = await api("POST", "/admin/ban", { username: name }); toast(r.message); });
+});
+$("btnUnban").addEventListener("click", () => {
+  const name = $("banName").value.trim();
+  if (!name) { toast("Type a name first", true); return; }
+  run(async () => { const r = await api("POST", "/admin/unban", { username: name }); toast(r.message); });
+});
+$("btnTestOn").addEventListener("click", () => run(async () => { const r = await api("POST", "/admin/testmode", { on: 1 }); toast(r.message); loadConfig(); }));
+$("btnTestOff").addEventListener("click", () => run(async () => { const r = await api("POST", "/admin/testmode", { on: 0 }); toast(r.message); loadConfig(); }));
+
+// start
+if (token) {
+  show("screenLobby");
+  afterSignIn().catch(e => { toast(e.message, true); if (!token) show("screenAuth"); });
+} else {
+  show("screenAuth");
+}
+</script>
+</body>
+</html>
