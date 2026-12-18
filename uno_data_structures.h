@@ -15,14 +15,22 @@ private:
     // Make the array bigger: new array of double size (4 if it was 0),
     // copy the old items, delete[] the old array.
     void grow() {
-        // TODO
+        int newCap = (capacity == 0) ? 4 : capacity * 2;
+        T* newData = new T[newCap];
+        for (int i = 0; i < count; i++) {
+            newData[i] = data[i];
+        }
+        delete[] data;
+        data = newData;
+        capacity = newCap;
     }
 
 public:
     DynArray() : data(nullptr), count(0), capacity(0) {}
 
     ~DynArray() {
-        // TODO: free the memory
+        delete[] data;
+        data = nullptr;
     }
 
     DynArray(const DynArray&) = delete;
@@ -30,45 +38,51 @@ public:
 
     // Add at the end. Amortised O(1).
     void pushBack(const T& value) {
-        // TODO
+        T copy = value;   // value may point inside our own array, copy before grow()
+        if (count == capacity) {
+            grow();
+        }
+        data[count++] = copy;
     }
 
     // Item at index (0 .. size()-1). O(1).
     T& get(int index) {
-        // TODO: return the item at index
-        static T placeholder{};
-        return placeholder;
+        return data[index];
     }
 
     // Overwrite the item at index. O(1).
     void set(int index, const T& value) {
-        // TODO
+        data[index] = value;
     }
 
     // Remove the item at index and shift the rest one step left. O(n).
     void removeAt(int index) {
-        // TODO
+        if (index < 0 || index >= count) {
+            return;
+        }
+        for (int i = index; i < count - 1; i++) {
+            data[i] = data[i + 1];
+        }
+        count--;
     }
 
     // Remove and return the LAST item. O(1). Only called when not empty.
     T popBack() {
-        // TODO
-        return T{};
+        count--;
+        return data[count];
     }
 
     int size() {
-        // TODO
-        return 0;
+        return count;
     }
 
     bool isEmpty() {
-        // TODO
-        return true;
+        return count == 0;
     }
 
     // Remove all items (you may keep the memory).
     void clear() {
-        // TODO
+        count = 0;
     }
 };
 
@@ -85,17 +99,26 @@ public:
 
     // Set every cell to 0.
     void reset() {
-        // TODO
+        for (int r = 0; r < 5; r++) {
+            for (int c = 0; c < 13; c++) {
+                cells[r][c] = 0;
+            }
+        }
     }
 
     // Add 1 to cells[row][col]. O(1).
     void add(int row, int col) {
-        // TODO
+        if (row < 0 || row >= 5 || col < 0 || col >= 13) {
+            return;
+        }
+        cells[row][col]++;
     }
 
     int get(int row, int col) {
-        // TODO
-        return 0;
+        if (row < 0 || row >= 5 || col < 0 || col >= 13) {
+            return 0;
+        }
+        return cells[row][col];
     }
 };
 
@@ -505,14 +528,108 @@ class PlayerBST {
 private:
     BSTNode* root;
     int count;
-    // Write your own recursive helpers here, for example:
-    // insertRec, searchRec, removeRec, findMin, inOrderRec, prefixRec, destroy
+
+    BSTNode* insertRec(BSTNode* node, const std::string& key, int userId) {
+        if (node == nullptr) {
+            BSTNode* n = new BSTNode;
+            n->key = key;
+            n->userId = userId;
+            n->left = nullptr;
+            n->right = nullptr;
+            count++;
+            return n;
+        }
+        if (key < node->key) {
+            node->left = insertRec(node->left, key, userId);
+        } else if (key > node->key) {
+            node->right = insertRec(node->right, key, userId);
+        } else {
+            node->userId = userId;   // same key: just update
+        }
+        return node;
+    }
+
+    BSTNode* findMin(BSTNode* node) {
+        while (node->left != nullptr) {
+            node = node->left;
+        }
+        return node;
+    }
+
+    BSTNode* removeRec(BSTNode* node, const std::string& key, bool& found) {
+        if (node == nullptr) {
+            return nullptr;
+        }
+        if (key < node->key) {
+            node->left = removeRec(node->left, key, found);
+        } else if (key > node->key) {
+            node->right = removeRec(node->right, key, found);
+        } else {
+            found = true;
+            if (node->left == nullptr) {            // leaf or only right child
+                BSTNode* r = node->right;
+                delete node;
+                return r;
+            }
+            if (node->right == nullptr) {           // only left child
+                BSTNode* l = node->left;
+                delete node;
+                return l;
+            }
+            // two children: copy the smallest key of the right side, then delete that node
+            BSTNode* m = findMin(node->right);
+            node->key = m->key;
+            node->userId = m->userId;
+            bool dummy = false;
+            node->right = removeRec(node->right, m->key, dummy);
+        }
+        return node;
+    }
+
+    void inOrderRec(BSTNode* node, DynArray<int>& out, int limit) {
+        if (node == nullptr || out.size() >= limit) {
+            return;
+        }
+        inOrderRec(node->left, out, limit);
+        if (out.size() < limit) {
+            out.pushBack(node->userId);
+        }
+        inOrderRec(node->right, out, limit);
+    }
+
+    void prefixRec(BSTNode* node, const std::string& prefix, DynArray<int>& out, int limit) {
+        if (node == nullptr || out.size() >= limit) {
+            return;
+        }
+        bool starts = node->key.compare(0, prefix.size(), prefix) == 0;
+        // left side only has smaller keys: useless when node->key < prefix
+        if (!(node->key < prefix)) {
+            prefixRec(node->left, prefix, out, limit);
+        }
+        if (starts && out.size() < limit) {
+            out.pushBack(node->userId);
+        }
+        // right side only has bigger keys: useful only if node->key < prefix or it matches
+        if (node->key < prefix || starts) {
+            prefixRec(node->right, prefix, out, limit);
+        }
+    }
+
+    void destroy(BSTNode* node) {
+        if (node == nullptr) {
+            return;
+        }
+        destroy(node->left);
+        destroy(node->right);
+        delete node;
+    }
 
 public:
     PlayerBST() : root(nullptr), count(0) {}
 
     ~PlayerBST() {
-        // TODO: delete every node (post-order)
+        destroy(root);
+        root = nullptr;
     }
 
     PlayerBST(const PlayerBST&) = delete;
@@ -521,35 +638,48 @@ public:
     // Add (key, userId). If the key already exists, just update userId.
     // avg O(log n), worst O(n).
     void insert(const std::string& key, int userId) {
-        // TODO
+        root = insertRec(root, key, userId);
     }
 
     // true and outId = userId when found.
     bool search(const std::string& key, int& outId) {
-        // TODO
+        BSTNode* n = root;
+        while (n != nullptr) {
+            if (key < n->key) {
+                n = n->left;
+            } else if (key > n->key) {
+                n = n->right;
+            } else {
+                outId = n->userId;
+                return true;
+            }
+        }
         return false;
     }
 
     // Delete the node with this key (leaf / one child / two children). false if not found.
     bool remove(const std::string& key) {
-        // TODO
-        return false;
+        bool found = false;
+        root = removeRec(root, key, found);
+        if (found) {
+            count--;
+        }
+        return found;
     }
 
     // IN-ORDER traversal (alphabetical order). Put at most 'limit' userIds into out.
     void inOrder(DynArray<int>& out, int limit) {
-        // TODO
+        inOrderRec(root, out, limit);
     }
 
     // Like inOrder, but only keys that START WITH prefix. At most 'limit' userIds.
     // Tip: you can skip a left subtree when node->key < prefix.
     void prefixSearch(const std::string& prefix, DynArray<int>& out, int limit) {
-        // TODO
+        prefixRec(root, prefix, out, limit);
     }
 
     int size() {
-        // TODO
-        return 0;
+        return count;
     }
 };
 
@@ -571,15 +701,146 @@ struct AVLNode {
 class LeaderboardAVL {
 private:
     AVLNode* root;
-    // Write your own helpers here, for example:
-    // height, sizeOf, update, rotateLeft, rotateRight, balance,
-    // insertRec, removeRec, destroy, compareKeys
+    // Layout: WORSE players go to the LEFT, BETTER players go to the RIGHT.
+    // So reverse in-order (right, node, left) visits the best player first.
+
+    // -1 if (s1,u1) is worse than (s2,u2), +1 if better, 0 if same.
+    static int compareKeys(int s1, int u1, int s2, int u2) {
+        if (s1 != s2) {
+            return s1 < s2 ? -1 : 1;
+        }
+        if (u1 != u2) {
+            return u1 > u2 ? -1 : 1;     // bigger userId = worse
+        }
+        return 0;
+    }
+
+    static int height(AVLNode* n) { return n ? n->height : 0; }
+    static int sizeOf(AVLNode* n) { return n ? n->subtreeSize : 0; }
+
+    static void update(AVLNode* n) {
+        int hl = height(n->left);
+        int hr = height(n->right);
+        n->height = 1 + (hl > hr ? hl : hr);
+        n->subtreeSize = 1 + sizeOf(n->left) + sizeOf(n->right);
+    }
+
+    static AVLNode* rotateRight(AVLNode* y) {
+        AVLNode* x = y->left;
+        y->left = x->right;
+        x->right = y;
+        update(y);
+        update(x);
+        return x;
+    }
+
+    static AVLNode* rotateLeft(AVLNode* x) {
+        AVLNode* y = x->right;
+        x->right = y->left;
+        y->left = x;
+        update(x);
+        update(y);
+        return y;
+    }
+
+    static int balance(AVLNode* n) {
+        return height(n->left) - height(n->right);
+    }
+
+    // update the node, then fix it with LL, RR, LR or RL rotation if needed
+    static AVLNode* rebalance(AVLNode* n) {
+        update(n);
+        int b = balance(n);
+        if (b > 1) {                                   // left heavy
+            if (balance(n->left) < 0) {                // LR
+                n->left = rotateLeft(n->left);
+            }
+            return rotateRight(n);                     // LL
+        }
+        if (b < -1) {                                  // right heavy
+            if (balance(n->right) > 0) {               // RL
+                n->right = rotateRight(n->right);
+            }
+            return rotateLeft(n);                      // RR
+        }
+        return n;
+    }
+
+    AVLNode* insertRec(AVLNode* node, int score, int userId) {
+        if (node == nullptr) {
+            AVLNode* n = new AVLNode;
+            n->score = score;
+            n->userId = userId;
+            n->height = 1;
+            n->subtreeSize = 1;
+            n->left = nullptr;
+            n->right = nullptr;
+            return n;
+        }
+        int c = compareKeys(score, userId, node->score, node->userId);
+        if (c < 0) {
+            node->left = insertRec(node->left, score, userId);
+        } else if (c > 0) {
+            node->right = insertRec(node->right, score, userId);
+        } else {
+            return node;      // exact same entry already there
+        }
+        return rebalance(node);
+    }
+
+    AVLNode* removeRec(AVLNode* node, int score, int userId) {
+        if (node == nullptr) {
+            return nullptr;
+        }
+        int c = compareKeys(score, userId, node->score, node->userId);
+        if (c < 0) {
+            node->left = removeRec(node->left, score, userId);
+        } else if (c > 0) {
+            node->right = removeRec(node->right, score, userId);
+        } else {
+            if (node->left == nullptr || node->right == nullptr) {
+                AVLNode* child = node->left ? node->left : node->right;
+                delete node;
+                return child;
+            }
+            // two children: take the smallest (worst) node of the right side
+            AVLNode* m = node->right;
+            while (m->left != nullptr) {
+                m = m->left;
+            }
+            node->score = m->score;
+            node->userId = m->userId;
+            node->right = removeRec(node->right, m->score, m->userId);
+        }
+        return rebalance(node);
+    }
+
+    void topRec(AVLNode* node, int n, DynArray<int>& out) {
+        if (node == nullptr || out.size() >= n) {
+            return;
+        }
+        topRec(node->right, n, out);
+        if (out.size() < n) {
+            out.pushBack(node->userId);
+        }
+        topRec(node->left, n, out);
+    }
+
+    void destroy(AVLNode* node) {
+        if (node == nullptr) {
+            return;
+        }
+        destroy(node->left);
+        destroy(node->right);
+        delete node;
+    }
 
 public:
     LeaderboardAVL() : root(nullptr) {}
 
     ~LeaderboardAVL() {
-        // TODO: delete every node
+        destroy(root);
+        root = nullptr;
     }
 
     LeaderboardAVL(const LeaderboardAVL&) = delete;
@@ -588,29 +849,45 @@ public:
     // O(log n). The server calls this when a user signs up (score 0)
     // and again (after remove) every time the score changes.
     void insert(int score, int userId) {
-        // TODO
+        root = insertRec(root, score, userId);
     }
 
     // O(log n). Remove the exact (score, userId) node.
     void remove(int score, int userId) {
-        // TODO
+        root = removeRec(root, score, userId);
     }
 
     // Rank of (score, userId): 1 = best player. 0 if not in the tree.
     // O(log n) using subtreeSize.
     int rankOf(int score, int userId) {
-        // TODO
+        int better = 0;     // how many players are better than the target
+        AVLNode* n = root;
+        while (n != nullptr) {
+            int c = compareKeys(score, userId, n->score, n->userId);
+            if (c == 0) {
+                return better + sizeOf(n->right) + 1;
+            }
+            if (c < 0) {
+                // target is worse than n: n and its whole right side are better
+                better += sizeOf(n->right) + 1;
+                n = n->left;
+            } else {
+                n = n->right;
+            }
+        }
         return 0;
     }
 
     // Best n players, best first (reverse in-order, stop after n). O(log n + n)
     void topN(int n, DynArray<int>& outUserIds) {
-        // TODO
+        if (n <= 0) {
+            return;
+        }
+        topRec(root, outUserIds.size() + n, outUserIds);
     }
 
     int size() {
-        // TODO: root's subtreeSize (0 if empty)
-        return 0;
+        return sizeOf(root);
     }
 };
 
@@ -633,22 +910,55 @@ private:
 
     // FNV-1a 32 bit: h = 2166136261; for each byte b: h = h XOR b; h = h * 16777619
     unsigned int fnv1a(const std::string& key) {
-        // TODO
-        return 0;
+        unsigned int h = 2166136261u;
+        for (size_t i = 0; i < key.size(); i++) {
+            h ^= (unsigned char)key[i];
+            h *= 16777619u;
+        }
+        return h;
     }
 
     // Make a new bucket array of double size and move every entry into it.
     void rehash() {
-        // TODO
+        int newCount = bucketCount * 2;
+        HashEntry<V>** nb = new HashEntry<V>*[newCount];
+        for (int i = 0; i < newCount; i++) {
+            nb[i] = nullptr;
+        }
+        for (int i = 0; i < bucketCount; i++) {
+            HashEntry<V>* e = buckets[i];
+            while (e != nullptr) {
+                HashEntry<V>* nxt = e->next;
+                unsigned int idx = fnv1a(e->key) % (unsigned int)newCount;
+                e->next = nb[idx];
+                nb[idx] = e;
+                e = nxt;
+            }
+        }
+        delete[] buckets;
+        buckets = nb;
+        bucketCount = newCount;
     }
 
 public:
     HashTable() : buckets(nullptr), bucketCount(64), count(0) {
-        // TODO: allocate 'bucketCount' buckets and set all of them to nullptr
+        buckets = new HashEntry<V>*[bucketCount];
+        for (int i = 0; i < bucketCount; i++) {
+            buckets[i] = nullptr;
+        }
     }
 
     ~HashTable() {
-        // TODO: delete every entry and the bucket array
+        for (int i = 0; i < bucketCount; i++) {
+            HashEntry<V>* e = buckets[i];
+            while (e != nullptr) {
+                HashEntry<V>* nxt = e->next;
+                delete e;
+                e = nxt;
+            }
+        }
+        delete[] buckets;
+        buckets = nullptr;
     }
 
     HashTable(const HashTable&) = delete;
@@ -656,34 +966,87 @@ public:
 
     // Insert, or update the value if the key exists. avg O(1)
     void put(const std::string& key, const V& value) {
-        // TODO
+        unsigned int idx = fnv1a(key) % (unsigned int)bucketCount;
+        HashEntry<V>* e = buckets[idx];
+        while (e != nullptr) {
+            if (e->key == key) {
+                e->value = value;
+                return;
+            }
+            e = e->next;
+        }
+        HashEntry<V>* n = new HashEntry<V>;
+        n->key = key;
+        n->value = value;
+        n->next = buckets[idx];
+        buckets[idx] = n;
+        count++;
+        if (count * 4 > bucketCount * 3) {      // count > 0.75 * bucketCount
+            rehash();
+        }
     }
 
     // true and out = value if the key exists.
     bool get(const std::string& key, V& out) {
-        // TODO
+        unsigned int idx = fnv1a(key) % (unsigned int)bucketCount;
+        HashEntry<V>* e = buckets[idx];
+        while (e != nullptr) {
+            if (e->key == key) {
+                out = e->value;
+                return true;
+            }
+            e = e->next;
+        }
         return false;
     }
 
     // Delete the key. false if not found.
     bool remove(const std::string& key) {
-        // TODO
+        unsigned int idx = fnv1a(key) % (unsigned int)bucketCount;
+        HashEntry<V>* e = buckets[idx];
+        HashEntry<V>* prev = nullptr;
+        while (e != nullptr) {
+            if (e->key == key) {
+                if (prev == nullptr) {
+                    buckets[idx] = e->next;
+                } else {
+                    prev->next = e->next;
+                }
+                delete e;
+                count--;
+                return true;
+            }
+            prev = e;
+            e = e->next;
+        }
         return false;
     }
 
     bool contains(const std::string& key) {
-        // TODO
+        unsigned int idx = fnv1a(key) % (unsigned int)bucketCount;
+        HashEntry<V>* e = buckets[idx];
+        while (e != nullptr) {
+            if (e->key == key) {
+                return true;
+            }
+            e = e->next;
+        }
         return false;
     }
 
     int size() {
-        // TODO
-        return 0;
+        return count;
     }
 
     // Push every key into out (used to delete expired sessions).
     void collectKeys(DynArray<std::string>& out) {
-        // TODO
+        for (int i = 0; i < bucketCount; i++) {
+            HashEntry<V>* e = buckets[i];
+            while (e != nullptr) {
+                out.pushBack(e->key);
+                e = e->next;
+            }
+        }
     }
 };
 
@@ -872,22 +1235,75 @@ struct HuffmanBlock {
 
 // For MinHeap<HuffNode*>: smaller freq first; if equal, smaller order first.
 inline bool huffNodeLess(HuffNode* const& a, HuffNode* const& b) {
-    // TODO
-    return false;
+    if (a->freq != b->freq) {
+        return a->freq < b->freq;
+    }
+    return a->order < b->order;
 }
 
 class Huffman {
+private:
+    // Walk the tree and write the code (string of '0' / '1') of every leaf.
+    static void makeCodes(HuffNode* node, std::string& current, std::string* codes) {
+        if (node == nullptr) {
+            return;
+        }
+        if (node->left == nullptr && node->right == nullptr) {
+            codes[node->symbol] = current.empty() ? std::string("0") : current;   // single symbol -> "0"
+            return;
+        }
+        current.push_back('0');
+        makeCodes(node->left, current, codes);
+        current.pop_back();
+        current.push_back('1');
+        makeCodes(node->right, current, codes);
+        current.pop_back();
+    }
+
 public:
     // Build the tree from block.symbols / block.freqs with MinHeap<HuffNode*>.
     // Give leaves order 0..symCount-1 and each new inner node the next order number.
     // Returns the root (nullptr if symCount == 0).
     static HuffNode* buildTree(HuffmanBlock& block) {
-        // TODO
-        return nullptr;
+        if (block.symCount <= 0) {
+            return nullptr;
+        }
+        MinHeap<HuffNode*> heap(huffNodeLess);
+        for (int i = 0; i < block.symCount; i++) {
+            HuffNode* leaf = new HuffNode;
+            leaf->freq = block.freqs[i];
+            leaf->symbol = block.symbols[i];
+            leaf->order = i;
+            leaf->left = nullptr;
+            leaf->right = nullptr;
+            heap.insert(leaf);
+        }
+        int nextOrder = block.symCount;
+        while (heap.size() > 1) {
+            HuffNode* a = nullptr;
+            HuffNode* b = nullptr;
+            heap.extractMin(a);
+            heap.extractMin(b);
+            HuffNode* parent = new HuffNode;
+            parent->freq = a->freq + b->freq;
+            parent->symbol = -1;
+            parent->order = nextOrder++;
+            parent->left = a;
+            parent->right = b;
+            heap.insert(parent);
+        }
+        HuffNode* root = nullptr;
+        heap.extractMin(root);
+        return root;
     }
 
     static void freeTree(HuffNode* node) {
-        // TODO: post-order delete
+        if (node == nullptr) {
+            return;
+        }
+        freeTree(node->left);
+        freeTree(node->right);
+        delete node;
     }
 
     // 1. count the frequency of every byte in raw
@@ -897,14 +1313,97 @@ public:
     // 4. write the bits of every byte into out.data, set out.bitLen
     // O(n + s log s)
     static void encode(DynArray<unsigned char>& raw, HuffmanBlock& out) {
-        // TODO
+        unsigned int freq[256];
+        for (int i = 0; i < 256; i++) {
+            freq[i] = 0;
+        }
+        for (int i = 0; i < raw.size(); i++) {
+            freq[raw.get(i)]++;
+        }
+
+        out.symCount = 0;
+        out.bitLen = 0;
+        out.data.clear();
+        for (int s = 0; s < 256; s++) {
+            if (freq[s] > 0) {
+                out.symbols[out.symCount] = (unsigned char)s;
+                out.freqs[out.symCount] = freq[s];
+                out.symCount++;
+            }
+        }
+        if (out.symCount == 0) {
+            return;
+        }
+
+        HuffNode* root = buildTree(out);
+        std::string codes[256];
+        std::string current;
+        makeCodes(root, current, codes);
+        freeTree(root);
+
+        unsigned int bitPos = 0;
+        for (int i = 0; i < raw.size(); i++) {
+            const std::string& code = codes[raw.get(i)];
+            for (size_t k = 0; k < code.size(); k++) {
+                if (bitPos % 8 == 0) {
+                    out.data.pushBack(0);
+                }
+                if (code[k] == '1') {
+                    out.data.get((int)(bitPos / 8)) |= (unsigned char)(1u << (7 - (bitPos % 8)));
+                }
+                bitPos++;
+            }
+        }
+        out.bitLen = bitPos;
     }
 
     // Rebuild the same tree from block, walk the bits, push rawLen bytes into out.
     // Return false if the data is broken (bits run out early, etc).
     static bool decode(HuffmanBlock& block, unsigned int rawLen, DynArray<unsigned char>& out) {
-        // TODO
-        return false;
+        out.clear();
+        if (rawLen == 0) {
+            return true;
+        }
+        if (block.symCount <= 0 || block.symCount > 256) {
+            return false;
+        }
+        if ((block.bitLen + 7) / 8 > (unsigned int)block.data.size()) {
+            return false;
+        }
+
+        HuffNode* root = buildTree(block);
+        if (root == nullptr) {
+            return false;
+        }
+
+        bool ok = true;
+        if (root->left == nullptr && root->right == nullptr) {
+            // only one symbol: each byte took one bit ("0")
+            if (block.bitLen < rawLen) {
+                ok = false;
+            } else {
+                for (unsigned int i = 0; i < rawLen; i++) {
+                    out.pushBack((unsigned char)root->symbol);
+                }
+            }
+        } else {
+            HuffNode* node = root;
+            for (unsigned int bit = 0; bit < block.bitLen && (unsigned int)out.size() < rawLen; bit++) {
+                int b = (block.data.get((int)(bit / 8)) >> (7 - (bit % 8))) & 1;
+                node = b ? node->right : node->left;
+                if (node == nullptr) {
+                    ok = false;
+                    break;
+                }
+                if (node->left == nullptr && node->right == nullptr) {
+                    out.pushBack((unsigned char)node->symbol);
+                    node = root;
+                }
+            }
+        }
+
+        freeTree(root);
+        return ok && (unsigned int)out.size() == rawLen;
     }
 };
 
@@ -917,8 +1416,17 @@ private:
     // i-th bit position (i = 0..3), result 0..65535.
     // Tip (double hashing): (h1 + i * h2) % 65536 with two different string hashes.
     unsigned int bitIndex(const std::string& s, int i) {
-        // TODO
-        return 0;
+        unsigned int h1 = 2166136261u;                 // FNV-1a
+        for (size_t k = 0; k < s.size(); k++) {
+            h1 ^= (unsigned char)s[k];
+            h1 *= 16777619u;
+        }
+        unsigned int h2 = 5381u;                       // djb2
+        for (size_t k = 0; k < s.size(); k++) {
+            h2 = h2 * 33u + (unsigned char)s[k];
+        }
+        h2 |= 1u;                                      // keep it odd so the 4 positions differ
+        return (h1 + (unsigned int)i * h2) % 65536u;
     }
 
 public:
@@ -926,18 +1434,28 @@ public:
 
     // All bits 0.
     void clear() {
-        // TODO
+        for (int i = 0; i < 8192; i++) {
+            bits[i] = 0;
+        }
     }
 
     // Set the 4 bits of s. O(k)
     void add(const std::string& s) {
-        // TODO
+        for (int i = 0; i < 4; i++) {
+            unsigned int idx = bitIndex(s, i);
+            bits[idx / 8] |= (unsigned char)(1u << (idx % 8));
+        }
     }
 
     // false = surely not added. true = maybe added. O(k)
     bool mightContain(const std::string& s) {
-        // TODO
-        return false;
+        for (int i = 0; i < 4; i++) {
+            unsigned int idx = bitIndex(s, i);
+            if ((bits[idx / 8] & (1u << (idx % 8))) == 0) {
+                return false;
+            }
+        }
+        return true;
     }
 };
 
